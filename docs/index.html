@@ -1,0 +1,1090 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scaredy Cats (prototype)</title>
+<meta name="description" content="A free classroom noise monitor. Keep the room calm and shy cats come out to see you. Get too loud and they bolt. Nothing is recorded.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Scaredy Cats">
+<meta property="og:description" content="A free classroom noise monitor. Keep the room calm and shy cats come out to see you. Get too loud and they bolt. Nothing is recorded.">
+<meta property="og:image" content="https://theogenite-coder.github.io/scaredy-cats/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A startled ginger cat bolting, with the words: Scaredy Cats. Indoor voices, please.">
+<meta property="og:url" content="https://theogenite-coder.github.io/scaredy-cats/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Scaredy Cats">
+<meta name="twitter:description" content="A free classroom noise monitor. Keep the room calm and shy cats come out to see you. Get too loud and they bolt. Nothing is recorded.">
+<meta name="twitter:image" content="https://theogenite-coder.github.io/scaredy-cats/og.png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+:root { --floor: 84%; --catH: 34vh; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #222; }
+#stage { position: fixed; inset: 0; overflow: hidden; }
+#stage.shake { animation: shake .25s linear 2; }
+@keyframes shake { 0%,100% { transform: translate(0,0) } 25% { transform: translate(-4px,2px) } 75% { transform: translate(4px,-2px) } }
+
+/* ---------- backdrops ---------- */
+.bd { position: absolute; inset: 0; display: none; }
+.bd.on { display: block; }
+#bd-photo { background-size: cover; background-position: center; }
+#bd-living { background: linear-gradient(#e9d8bd 0 60%, #a8764a 60% 100%); }
+#bd-living .window { position: absolute; left: 12%; top: 10%; width: 26%; height: 36%; background: linear-gradient(#9fd0f0, #e8f5ff); border: 12px solid #fff7ea; box-shadow: inset 0 0 0 4px #e0cfb3; }
+#bd-living .window::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 8px; margin-left: -4px; background: #fff7ea; }
+#bd-living .rug { position: absolute; left: 25%; right: 25%; top: 72%; height: 22%; border-radius: 50%; background: radial-gradient(#c45b4a, #9b3f33); opacity: .9; }
+#bd-living .sofa { position: absolute; right: 6%; top: 38%; width: 32%; height: 26%; background: #5a7a8c; border-radius: 22px 22px 8px 8px; box-shadow: inset 0 -30px 0 #4a6676; }
+#bd-living .plant { position: absolute; left: 4%; top: 42%; width: 7%; height: 20%; background: radial-gradient(circle at 50% 30%, #4f8a3c 40%, transparent 41%), linear-gradient(transparent 60%, #8a5a3a 60%); }
+#bd-living .boards { position: absolute; left: 0; right: 0; top: 60%; bottom: 0; background: repeating-linear-gradient(90deg, transparent 0 11%, rgba(0,0,0,.12) 11% 11.3%); }
+#bd-sill { background: linear-gradient(#bfe3ff 0 62%, #f3efe7 62% 70%, #d9d2c3 70% 100%); }
+#bd-sill .frame { position: absolute; left: 6%; right: 6%; top: 4%; height: 58%; border: 18px solid #fbfaf6; box-shadow: inset 0 0 0 3px #e3ddd0; background: linear-gradient(#8ec9f2, #d9f0ff 70%, #a5d38a 70%); }
+#bd-sill .frame::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 14px; margin-left: -7px; background: #fbfaf6; }
+#bd-sill .sun { position: absolute; left: 0; right: 0; top: 62%; bottom: 0; background: linear-gradient(100deg, transparent 20%, rgba(255,240,190,.55) 35%, transparent 60%); }
+#bd-garden { background: linear-gradient(#8fd0ff 0 45%, #cfeeff 55%, #79b85a 55% 100%); }
+#bd-garden .fence { position: absolute; left: 0; right: 0; top: 40%; height: 18%; background: repeating-linear-gradient(90deg, #e9e1d1 0 3.2%, transparent 3.2% 4.5%); }
+#bd-garden .rail { position: absolute; left: 0; right: 0; top: 46%; height: 2.2%; background: #d8cdb7; }
+#bd-garden .bush { position: absolute; top: 48%; width: 16%; height: 16%; border-radius: 50%; background: radial-gradient(#5f9e45, #3f7a2c); }
+#bd-garden .path { position: absolute; left: 38%; right: 38%; top: 55%; bottom: 0; background: linear-gradient(#d9c7a3, #c8b48c); clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%); }
+
+/* ---------- photoreal scenes ---------- */
+#photo { position: absolute; inset: 0; display: none; background: #000; }
+#photo.on { display: block; }
+#photo img, #photo video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#photo .pv { opacity: 0; transition: opacity .14s linear; }
+#photo .pv.show { opacity: 1; }
+#loading { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); background: rgba(0,0,0,.6); color: #fff; padding: 10px 16px; border-radius: 10px; display: none; }
+#loading.on { display: block; }
+
+/* ---------- haze when too loud ---------- */
+#haze { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.2s; background: radial-gradient(ellipse at center, rgba(235,232,225,.55), rgba(200,196,188,.85)); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+#haze.on { opacity: 1; }
+
+/* ---------- smudge on the lens ---------- */
+.smudge { position: absolute; width: 22vmin; height: 16vmin; border-radius: 50%; pointer-events: none; background: radial-gradient(ellipse, rgba(255,255,255,.35), rgba(255,255,255,.12) 50%, transparent 70%); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); transition: opacity 8s linear; }
+
+/* ---------- the cat ---------- */
+#catWrap { position: absolute; left: 50%; top: var(--floor); width: 0; height: 0; }
+#cat { position: absolute; height: var(--catH); width: calc(var(--catH) * .94); left: calc(var(--catH) * -.47); bottom: 0; transform-origin: 50% 100%; transition: transform .6s ease; }
+#cat svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 10px 8px rgba(0,0,0,.25)); }
+#cat .shadow { opacity: .25; }
+#cat .tail { transform-origin: 205px 300px; animation: tail 3.2s ease-in-out infinite; }
+@keyframes tail { 0%,100% { transform: rotate(0deg) } 50% { transform: rotate(-14deg) } }
+#cat .body { transform-origin: 150px 310px; animation: breathe 3.6s ease-in-out infinite; }
+@keyframes breathe { 0%,100% { transform: scaleY(1) } 50% { transform: scaleY(1.018) } }
+#cat .lid { transform-box: fill-box; transform-origin: 50% 0; transform: scaleY(0); }
+#cat.blink .lid { animation: blink .35s ease-in-out 1; }
+@keyframes blink { 0%,100% { transform: scaleY(0) } 50% { transform: scaleY(1) } }
+#cat.slowblink .lid { animation: blink 1.6s ease-in-out 1; }
+#cat .earL { transform-origin: 105px 95px; } #cat .earR { transform-origin: 195px 95px; }
+#cat.twitch .earR { animation: twitch .3s ease-in-out 2; }
+@keyframes twitch { 50% { transform: rotate(12deg) } }
+#cat .head { transform-origin: 150px 175px; transition: transform .5s ease; }
+#cat.groom .head { transform: rotate(-12deg) translate(-6px, 8px); }
+#cat .pawL { transition: transform .4s ease; transform-origin: 120px 300px; }
+#cat.groom .pawL { transform: translate(14px, -120px) rotate(-30deg); animation: lick .5s ease-in-out infinite alternate; }
+@keyframes lick { to { transform: translate(18px, -128px) rotate(-38deg); } }
+#cat .pupil { transform-box: fill-box; transform-origin: center; transition: transform .4s; }
+#cat.look .pupil { transform: scaleX(2.4); }
+#cat.look .head { transform: rotate(8deg); }
+#cat.sniff .nose { transform-box: fill-box; transform-origin: center; animation: sniff .25s ease-in-out infinite alternate; }
+@keyframes sniff { to { transform: translateY(-2px) scale(1.12); } }
+#cat.flat .earL { transform: rotate(-38deg) translateY(10px); }
+#cat.flat .earR { transform: rotate(38deg) translateY(10px); }
+#cat.puff svg { transform: scale(1.08); transition: transform .15s; }
+#cat.trot { animation: trot .32s ease-in-out infinite alternate; }
+@keyframes trot { to { margin-bottom: 1.6vh; } }
+#cat.frozen * { animation-play-state: paused !important; }
+
+/* big paw that taps the lens */
+#bigPaw { position: absolute; left: 50%; bottom: -60vh; width: 34vmin; margin-left: -17vmin; transition: bottom .5s ease; pointer-events: none; }
+#bigPaw.up { bottom: -8vh; }
+
+/* ---------- UI ---------- */
+.chip { position: fixed; top: 12px; left: 12px; background: rgba(0,0,0,.55); color: #fff; padding: 6px 10px; border-radius: 16px; font-size: 14px; display: none; }
+.chip.on { display: block; }
+#gear { position: fixed; top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(0,0,0,.45); color: #fff; font-size: 22px; cursor: pointer; }
+#fs { position: fixed; top: 10px; right: 62px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(0,0,0,.45); color: #fff; font-size: 18px; cursor: pointer; }
+#meter { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(520px, 86vw); background: rgba(0,0,0,.55); color: #fff; border-radius: 12px; padding: 8px 12px; font-size: 13px; display: none; }
+#meter.on { display: block; }
+#meterBar { position: relative; height: 12px; background: rgba(255,255,255,.18); border-radius: 6px; margin-top: 6px; overflow: hidden; }
+#meterFill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #8fd18f; transition: width .1s linear; }
+#meterFill.over { background: #f0a35b; }
+#meterGoal { position: absolute; top: -3px; bottom: -3px; width: 3px; background: #fff; }
+#panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100vw); background: #fff; color: #1a1a1a; padding: 18px; overflow-y: auto; transform: translateX(100%); transition: transform .25s, box-shadow .25s; box-shadow: none; font-size: 15px; }
+#panel.on { transform: none; box-shadow: -8px 0 24px rgba(0,0,0,.25); }
+#panel h2 { margin: 0 0 6px; font-size: 20px; }
+#panel h3 { margin: 18px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: #555; }
+#panel .row { display: flex; gap: 6px; flex-wrap: wrap; }
+#panel button.opt, #panel button.act { border: 1px solid #bbb; background: #fff; border-radius: 8px; padding: 8px 10px; cursor: pointer; font-size: 14px; }
+#panel button.opt.sel { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+#panel button.act { background: #2b6cb0; color: #fff; border-color: #2b6cb0; }
+#panel select, #panel input[type=number] { font-size: 14px; padding: 6px; width: 100%; }
+#panel .note { font-size: 12.5px; color: #555; margin: 4px 0; }
+#panel .close { position: absolute; top: 10px; right: 12px; border: 0; background: none; font-size: 26px; cursor: pointer; }
+#start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20,20,20,.55); }
+#start .card { background: #fff; border-radius: 18px; padding: 26px; max-width: 460px; margin: 16px; text-align: center; }
+#start h1 { margin: 0 0 8px; font-size: 30px; }
+#start p { color: #333; line-height: 1.4; }
+#start button { font-size: 20px; padding: 12px 28px; border-radius: 12px; border: 0; background: #2b6cb0; color: #fff; cursor: pointer; }
+#start .small { font-size: 13px; color: #666; margin-top: 14px; }
+#calib { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.5); }
+#calib.on { display: flex; }
+#calib .card { background: #fff; border-radius: 14px; padding: 20px; width: min(440px, 92vw); }
+#calib .card p { font-size: 14.5px; line-height: 1.4; }
+#calib .count { font-size: 34px; font-weight: 700; text-align: center; margin: 8px 0; }
+#debug { position: fixed; left: 12px; bottom: 12px; background: rgba(0,0,0,.6); color: #cfc; font: 12px/1.35 ui-monospace, Menlo, monospace; padding: 6px 8px; border-radius: 8px; display: none; white-space: pre; }
+#debug.on { display: block; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bd" id="bd-living"><div class="window"></div><div class="sofa"></div><div class="plant"></div><div class="boards"></div><div class="rug"></div></div>
+  <div class="bd" id="bd-sill"><div class="frame"></div><div class="sun"></div></div>
+  <div class="bd" id="bd-garden"><div class="fence"></div><div class="rail"></div><div class="bush" style="left:4%"></div><div class="bush" style="right:6%"></div><div class="path"></div></div>
+  <div class="bd" id="bd-photo"></div>
+
+  <div id="catWrap"><div id="cat" style="display:none">
+    <svg viewBox="0 0 300 320" aria-label="cat">
+      <defs>
+        <radialGradient id="fur" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="#f2a65a"/><stop offset="1" stop-color="#c8742e"/></radialGradient>
+        <radialGradient id="eye" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#d8e86a"/><stop offset="1" stop-color="#7fa43a"/></radialGradient>
+      </defs>
+      <ellipse class="shadow" cx="150" cy="314" rx="110" ry="9" fill="#000"/>
+      <g class="tail"><path d="M205 300 C 265 302, 288 250, 262 205 C 252 188, 262 176, 272 180" stroke="#d7802f" stroke-width="22" fill="none" stroke-linecap="round"/>
+        <path d="M232 296 l8 -16 M252 280 l12 -10 M265 248 l14 -4 M262 218 l14 4" stroke="#b5621f" stroke-width="5" stroke-linecap="round"/></g>
+      <g class="body">
+        <path d="M80 300 C 62 250, 78 190, 112 170 L 188 170 C 222 190, 238 250, 220 300 Z" fill="url(#fur)"/>
+        <path d="M120 180 C 135 230, 165 230, 180 180 C 178 240, 170 290, 150 300 C 130 290, 122 240, 120 180 Z" fill="#fbe6cc"/>
+        <path d="M92 220 q14 -6 22 4 M88 250 q14 -6 22 4 M208 220 q-14 -6 -22 4 M212 250 q-14 -6 -22 4" stroke="#b5621f" stroke-width="5" fill="none" stroke-linecap="round"/>
+      </g>
+      <g class="pawR"><ellipse cx="178" cy="304" rx="22" ry="12" fill="#fbe6cc"/></g>
+      <g class="pawL"><ellipse cx="122" cy="304" rx="22" ry="12" fill="#fbe6cc"/></g>
+      <g class="head">
+        <g class="earL"><path d="M92 112 L 100 38 L 146 84 Z" fill="#e08a3a"/><path d="M102 100 L 106 56 L 134 84 Z" fill="#f4b3a8"/></g>
+        <g class="earR"><path d="M208 112 L 200 38 L 154 84 Z" fill="#e08a3a"/><path d="M198 100 L 194 56 L 166 84 Z" fill="#f4b3a8"/></g>
+        <ellipse cx="150" cy="128" rx="74" ry="62" fill="url(#fur)"/>
+        <path d="M150 70 v22 M134 74 l4 18 M166 74 l-4 18" stroke="#b5621f" stroke-width="6" stroke-linecap="round"/>
+        <ellipse cx="150" cy="156" rx="40" ry="26" fill="#fbe6cc"/>
+        <g class="eyeL"><ellipse cx="120" cy="124" rx="17" ry="14" fill="url(#eye)"/><ellipse class="pupil" cx="120" cy="124" rx="3.2" ry="12" fill="#111"/><circle cx="114" cy="119" r="3" fill="#fff"/>
+          <rect class="lid" x="102" y="109" width="36" height="30" rx="14" fill="#e08a3a"/></g>
+        <g class="eyeR"><ellipse cx="180" cy="124" rx="17" ry="14" fill="url(#eye)"/><ellipse class="pupil" cx="180" cy="124" rx="3.2" ry="12" fill="#111"/><circle cx="174" cy="119" r="3" fill="#fff"/>
+          <rect class="lid" x="162" y="109" width="36" height="30" rx="14" fill="#e08a3a"/></g>
+        <path class="nose" d="M142 146 L 158 146 L 150 156 Z" fill="#e7837e"/>
+        <path d="M150 156 v6 M150 162 q-8 8 -16 2 M150 162 q8 8 16 2" stroke="#7a3f1d" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+        <path d="M112 156 L 62 148 M112 162 L 60 166 M188 156 L 238 148 M188 162 L 240 166" stroke="#fff8ee" stroke-width="1.8" stroke-linecap="round"/>
+      </g>
+    </svg>
+  </div></div>
+
+  <svg id="bigPaw" viewBox="0 0 200 260" aria-hidden="true">
+    <path d="M30 260 C 20 160, 40 90, 100 80 C 160 90, 180 160, 170 260 Z" fill="#e8913f"/>
+    <ellipse cx="100" cy="150" rx="40" ry="32" fill="#e7837e"/>
+    <ellipse cx="54" cy="104" rx="15" ry="18" fill="#e7837e"/><ellipse cx="84" cy="80" rx="15" ry="18" fill="#e7837e"/>
+    <ellipse cx="116" cy="80" rx="15" ry="18" fill="#e7837e"/><ellipse cx="146" cy="104" rx="15" ry="18" fill="#e7837e"/>
+  </svg>
+  <div id="photo"><img id="plate" alt=""><video class="pv" id="pvA" muted playsinline preload="auto"></video><video class="pv" id="pvB" muted playsinline preload="auto"></video></div>
+  <div id="haze"></div>
+</div>
+
+<div class="chip" id="pausedChip">Paused (teacher talking). Space to resume.</div>
+<button id="fs" title="Full screen">⛶</button>
+<button id="gear" title="Teacher settings">⚙</button>
+
+<div id="meter"><div><span id="meterTxt">--</span> <span id="meterCal" style="opacity:.75"></span></div>
+  <div id="meterBar"><div id="meterFill"></div><div id="meterGoal"></div></div></div>
+
+<div id="panel">
+  <button class="close" id="panelClose" aria-label="Close">×</button>
+  <h2>Teacher settings</h2>
+  <div class="note">Prototype. Settings stay in this browser.</div>
+  <h3>Volume goal</h3>
+  <div class="row" id="goalRow">
+    <button class="opt" data-goal="silent">Silent</button>
+    <button class="opt" data-goal="independent">Independent</button>
+    <button class="opt" data-goal="partner">Partner work</button>
+  </div>
+  <div class="note">Goal: <b id="goalVal"></b> dBA <input id="goalSlider" type="range" min="30" max="85" step="1" style="width:100%"></div>
+  <h3>When it's too loud</h3>
+  <div class="row"><button class="opt" data-resp="flee">The cat runs away</button><button class="opt" data-resp="pause">The cat freezes</button></div>
+  <h3>Microphone</h3>
+  <select id="micSel"></select>
+  <div class="note">Bluetooth mics show up here once paired with this device.</div>
+  <div class="row" style="margin-top:6px"><button class="act" id="calBtn">Calibrate</button></div>
+  <div class="note" id="calState"></div>
+  <h3>Backdrop</h3>
+  <div class="row" id="bdRow">
+    <button class="opt" data-bd="photo-living">Living room (photo)</button>
+  </div>
+  <div class="note">Cartoon scenes (one drawn cat):</div>
+  <div class="row">
+    <button class="opt" data-bd="living">Living room</button><button class="opt" data-bd="sill">Windowsill</button><button class="opt" data-bd="garden">Garden</button>
+  </div>
+  <div class="note">Or use your own photo (no students in it). It stays on this device and resets on reload:</div>
+  <input type="file" id="photoIn" accept="image/*">
+  <h3>Cat sounds</h3>
+  <div class="row"><button class="opt" data-snd="on">On</button><button class="opt" data-snd="off">Off</button></div>
+  <div class="note">Volume <input id="vol" type="range" min="0" max="1" step="0.05" style="width:100%"></div>
+  <div class="note">The mic ignores the room while a cat sound plays, so the cat can't scare itself.</div>
+  <h3>Show</h3>
+  <div class="row"><button class="opt" id="meterTgl">Meter</button><button class="opt" id="fastTgl">Fast arrivals (testing)</button><button class="opt" id="dbgTgl">Debug</button></div>
+  <h3>Today</h3>
+  <div class="note" id="seen">Cat visits: 0</div>
+  <div class="note">Space bar: pause while you're teaching (resumes by itself after 60 s).</div>
+</div>
+
+<div id="calib"><div class="card">
+  <h3 style="margin-top:0">Calibrate this microphone</h3>
+  <div id="calStep1">
+    <p><b>Best: with a sound meter app.</b> Open one on your phone (for example NIOSH SLM on iPhone), set it to A-weighting, and hold it next to this mic. Press Measure, then talk normally for 5 seconds. Type the meter's average reading.</p>
+    <div class="row"><button class="act" id="calMeter">Measure (with meter)</button></div>
+    <p style="margin-top:14px"><b>No meter?</b> Keep the room hushed for 5 seconds. This gives a rough setting (within about 10 dB).</p>
+    <div class="row"><button class="opt" id="calQuiet">Measure quiet room</button> <button class="opt" id="calCancel">Cancel</button></div>
+  </div>
+  <div id="calStep2" style="display:none"><div class="count" id="calCount">5</div><p id="calMsg" style="text-align:center"></p></div>
+  <div id="calStep3" style="display:none">
+    <p>What did the meter read (average, dBA)?</p>
+    <input type="number" id="calReading" min="20" max="120" step="0.5" placeholder="e.g. 62">
+    <div class="row" style="margin-top:10px"><button class="act" id="calSave">Save</button> <button class="opt" id="calCancel2">Cancel</button></div>
+  </div>
+</div></div>
+
+<div id="start"><div class="card">
+  <h1>Scaredy Cats</h1>
+  <p>Shh… the cats are shy. Keep the room calm and they'll come out to see you. Get too loud and they'll run off.</p>
+  <button id="startBtn">Start</button>
+  <p class="small">The browser will ask to use the microphone. Sound is measured on this device only. Nothing is recorded, saved or sent.<br>Prototype: one placeholder cat.</p>
+</div></div>
+
+<div id="loading">Loading the cats…</div>
+<div id="debug"></div>
+
+<script>
+// Scaredy Cats: pure logic (no browser APIs), so it can be tested in Node.
+//
+// Property (one sentence): mic audio becomes A-weighted decibels within 1 dB of
+// the IEC 61672 A-curve from 31.5 Hz to 8 kHz, and the room is flagged
+// "too loud" only after sustained noise over the goal (about 6 s just over,
+// about 1 s at 9 dB or more over), never for one short bang, never while the
+// level stays at or under the goal, and it clears only after 3 s at or under
+// the goal.
+
+// ---------- A-weighting (IEC 61672 analog poles, bilinear transform) ----------
+const F1 = 20.598997, F2 = 107.65265, F3 = 737.86223, F4 = 12194.217;
+
+function bilinear(n2, n1, n0, d2, d1, d0, fs) {
+  const c = 2 * fs, c2 = c * c;
+  const b0 = n2 * c2 + n1 * c + n0, b1 = 2 * n0 - 2 * n2 * c2, b2 = n2 * c2 - n1 * c + n0;
+  const a0 = d2 * c2 + d1 * c + d0, a1 = 2 * d0 - 2 * d2 * c2, a2 = d2 * c2 - d1 * c + d0;
+  return { b: [b0 / a0, b1 / a0, b2 / a0], a: [1, a1 / a0, a2 / a0] };
+}
+
+// Magnitude of a cascade of biquads at frequency f (Hz).
+function sosMagnitude(sos, f, fs) {
+  const w = 2 * Math.PI * f / fs;
+  let mag = 1;
+  for (const { b, a } of sos) {
+    // H(e^jw) = (b0 + b1 e^-jw + b2 e^-2jw) / (1 + a1 e^-jw + a2 e^-2jw)
+    const re = (k) => k[0] + k[1] * Math.cos(w) + k[2] * Math.cos(2 * w);
+    const im = (k) => -(k[1] * Math.sin(w) + k[2] * Math.sin(2 * w));
+    const num = Math.hypot(re(b), im(b)), den = Math.hypot(re(a), im(a));
+    mag *= num / den;
+  }
+  return mag;
+}
+
+function aWeightingSOS(fs) {
+  const w1 = 2 * Math.PI * F1, w2 = 2 * Math.PI * F2, w3 = 2 * Math.PI * F3, w4 = 2 * Math.PI * F4;
+  const sos = [
+    bilinear(1, 0, 0, 1, 2 * w1, w1 * w1, fs),          // s^2 / (s + w1)^2
+    bilinear(1, 0, 0, 1, w2 + w3, w2 * w3, fs),         // s^2 / ((s + w2)(s + w3))
+    bilinear(0, 0, 1, 1, 2 * w4, w4 * w4, fs),          // 1 / (s + w4)^2
+  ];
+  const g = sosMagnitude(sos, 1000, fs);                // 0 dB at 1 kHz
+  sos[0].b = sos[0].b.map((x) => x / g);
+  return sos;
+}
+
+// The reference A-curve (closed form, IEC 61672), in dB.
+function aWeightingDb(f) {
+  const f2 = f * f;
+  const ra = (F4 * F4 * f2 * f2) /
+    ((f2 + F1 * F1) * Math.sqrt((f2 + F2 * F2) * (f2 + F3 * F3)) * (f2 + F4 * F4));
+  return 20 * Math.log10(ra) + 2.0;
+}
+
+// Run the cascade over a Float32Array in place; state is [x1,x2,y1,y2] per section.
+function makeFilterState(sos) { return sos.map(() => [0, 0, 0, 0]); }
+function filterBlock(sos, state, x) {
+  const y = new Float32Array(x.length);
+  for (let i = 0; i < x.length; i++) {
+    let v = x[i];
+    for (let s = 0; s < sos.length; s++) {
+      const { b, a } = sos[s], st = state[s];
+      const out = b[0] * v + b[1] * st[0] + b[2] * st[1] - a[1] * st[2] - a[2] * st[3];
+      st[1] = st[0]; st[0] = v; st[3] = st[2]; st[2] = out;
+      v = out;
+    }
+    y[i] = v;
+  }
+  return y;
+}
+
+// ---------- levels ----------
+const msToDb = (ms) => 10 * Math.log10(Math.max(ms, 1e-13));
+const dbToMs = (db) => Math.pow(10, db / 10);
+
+// Energy mean of a list of mean-square values, in dB.
+function leqDb(msList) {
+  if (msList.length === 0) return -130;
+  let s = 0;
+  for (const m of msList) s += m;
+  return msToDb(s / msList.length);
+}
+
+// Keeps the last N block mean-squares; gives Leq over the last k blocks.
+class LevelHistory {
+  constructor(maxBlocks = 60) { this.max = maxBlocks; this.blocks = []; }
+  push(ms) { this.blocks.push(ms); if (this.blocks.length > this.max) this.blocks.shift(); }
+  leq(k) { return leqDb(this.blocks.slice(-k)); }
+}
+
+// ---------- calibration ----------
+// One-point: the meter reads `meterDbA` while we measure `measuredDbFS` over the same seconds.
+function calibrateOnePoint(meterDbA, measuredDbFS) {
+  if (!Number.isFinite(meterDbA) || meterDbA < 20 || meterDbA > 120) return null;
+  if (!Number.isFinite(measuredDbFS) || measuredDbFS < -125) return null;
+  return { offset: meterDbA - measuredDbFS, kind: "meter" };
+}
+// No meter: assume a hushed occupied room reads about 40 dBA. Rough (+-10 dB).
+const ASSUMED_QUIET_DBA = 40;
+function calibrateQuietRoom(measuredDbFS) {
+  if (!Number.isFinite(measuredDbFS) || measuredDbFS < -125) return null;
+  return { offset: ASSUMED_QUIET_DBA - measuredDbFS, kind: "estimate" };
+}
+const DEFAULT_OFFSET = 100; // used only before any calibration; labelled "not calibrated"
+
+// ---------- too-loud monitor (debt bucket) ----------
+// Over the goal by c dB fills the bucket at min(CAP, 1 + (c/K)^2) per second;
+// at or under the goal it drains 1 per second; it trips at TRIP.
+// It clears when the energy mean of the last CLEAR_S seconds is at or under the
+// goal and at least CLEAR_S seconds have passed since it tripped.
+const MONITOR = { K: 4, CAP: 6, TRIP: 6, DRAIN: 1, CLEAR_S: 3 };
+
+class Monitor {
+  constructor(opts = {}) {
+    this.p = { ...MONITOR, ...opts };
+    this.reset();
+  }
+  reset() { this.state = "quiet"; this.debt = 0; this.recent = []; this.since = 0; this.t = 0; }
+  // level: dBA for this step; goal: dBA; dt: seconds; gated: our own sound is playing (step ignored)
+  step(level, goal, dt, gated = false) {
+    this.t += dt;
+    if (gated) return this.state;
+    const p = this.p;
+    this.recent.push({ t: this.t, ms: dbToMs(level), dt });
+    const cutoff = this.t - p.CLEAR_S;
+    while (this.recent.length && this.recent[0].t <= cutoff) this.recent.shift();
+    if (this.state === "quiet") {
+      const c = level - goal;
+      this.debt = c > 0 ? this.debt + Math.min(p.CAP, 1 + (c / p.K) ** 2) * dt
+                        : Math.max(0, this.debt - p.DRAIN * dt);
+      if (this.debt >= p.TRIP - 1e-9) { this.state = "too-loud"; this.since = this.t; this.debt = 0; }
+    } else {
+      const covered = this.t - this.since >= p.CLEAR_S - 1e-9;
+      let e = 0, w = 0;
+      for (const r of this.recent) { e += r.ms * r.dt; w += r.dt; }
+      const mean = w > 0 ? msToDb(e / w) : -130;
+      if (covered && mean <= goal) { this.state = "quiet"; this.debt = 0; }
+    }
+    return this.state;
+  }
+}
+
+// ---------- goals ----------
+// Starting points to test in a real room, not findings.
+const GOALS = { silent: 45, independent: 55, partner: 65 };
+
+// App: microphone, calibration, the cat, the teacher panel. Uses core.js (inlined before this).
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const LS_SETTINGS = "quiet-cats:settings", LS_CAL = "quiet-cats:cal:";
+  const params = new URLSearchParams(location.search);
+
+  // ---------- settings ----------
+  const defaults = { goalPreset: "independent", goal: GOALS.independent, response: "flee", backdrop: "photo-living",
+    sounds: true, volume: 0.5, showMeter: true, fast: false, debug: false, deviceId: "" };
+  let S = { ...defaults };
+  try { S = { ...defaults, ...JSON.parse(localStorage.getItem(LS_SETTINGS) || "{}") }; } catch {}
+  if (params.get("test") === "1") { S.fast = true; S.debug = true; }
+  const save = () => { try { localStorage.setItem(LS_SETTINGS, JSON.stringify(S)); } catch {} };
+
+  // ---------- audio ----------
+  const WORKLET = `
+  class QCMeter extends AudioWorkletProcessor {
+    constructor(o) { super(); const p = o.processorOptions; this.sos = p.sos; this.st = this.sos.map(() => [0,0,0,0]);
+      this.block = Math.max(1, Math.round(p.blockSec * sampleRate)); this.acc = 0; this.n = 0; }
+    process(inputs) {
+      const ch = inputs[0] && inputs[0][0];
+      if (!ch) return true;
+      for (let i = 0; i < ch.length; i++) {
+        let v = ch[i];
+        for (let s = 0; s < this.sos.length; s++) {
+          const b = this.sos[s].b, a = this.sos[s].a, st = this.st[s];
+          const out = b[0]*v + b[1]*st[0] + b[2]*st[1] - a[1]*st[2] - a[2]*st[3];
+          st[1] = st[0]; st[0] = v; st[3] = st[2]; st[2] = out; v = out;
+        }
+        this.acc += v*v; this.n++;
+        if (this.n >= this.block) { this.port.postMessage(this.acc / this.n); this.acc = 0; this.n = 0; }
+      }
+      return true;
+    }
+  }
+  registerProcessor("qc-meter", QCMeter);`;
+
+  const BLOCK = 0.1;                       // seconds per measurement block
+  let ctx = null, stream = null, src = null, node = null, sink = null;
+  const hist = new LevelHistory(80);
+  const monitor = new Monitor();
+  let cal = null;                          // {offset, kind}
+  let gateUntil = 0;                       // our own sound is playing until this time (ctx seconds)
+  let hardUntil = 0;                       // fully deaf until this time (only the lion's entrance roar)
+  const OVERRIDE_DB = 15;                  // while our sound plays, a room this far over the goal still counts as loud
+  let teacherPause = false, pauseTimer = null, calibrating = false;
+  let lastLevel = -130, roomState = "quiet";
+
+  function loadCal(id) { try { return JSON.parse(localStorage.getItem(LS_CAL + (id || "default")) || "null"); } catch { return null; } }
+  function saveCal(id, c) { try { localStorage.setItem(LS_CAL + (id || "default"), JSON.stringify(c)); } catch {} }
+  const offset = () => (cal ? cal.offset : DEFAULT_OFFSET);
+
+  async function startMic(deviceId) {
+    if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+    if (src) { try { src.disconnect(); } catch {} src = null; }
+    const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 };
+    if (deviceId) audio.deviceId = { exact: deviceId };
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio });
+    } catch (e) {
+      if (deviceId) return startMic("");   // that mic is gone: fall back to the default one
+      throw e;
+    }
+    const track = stream.getAudioTracks()[0];
+    const realId = (track.getSettings && track.getSettings().deviceId) || deviceId || "default";
+    S.deviceId = deviceId || ""; save();
+    cal = loadCal(realId); currentMicKey = realId;
+    src = ctx.createMediaStreamSource(stream);
+    src.connect(node);
+    await listMics();
+    showCalState();
+  }
+  let currentMicKey = "default";
+
+  async function startAudio() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC();
+    try {
+      await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" })));
+    } catch {
+      // Opened as a local file: blob modules can fail there, a data: URL works.
+      await ctx.audioWorklet.addModule("data:application/javascript;base64," + btoa(WORKLET));
+    }
+    node = new AudioWorkletNode(ctx, "qc-meter", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
+      processorOptions: { sos: aWeightingSOS(ctx.sampleRate), blockSec: BLOCK } });
+    sink = ctx.createGain(); sink.gain.value = 0;
+    node.connect(sink).connect(ctx.destination);
+    node.port.onmessage = (e) => onBlock(e.data);
+    await startMic(S.deviceId);
+    if (ctx.state !== "running") await ctx.resume();
+    loadSamples();
+  }
+
+  async function listMics() {
+    const sel = $("micSel");
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
+    sel.innerHTML = "";
+    const def = document.createElement("option"); def.value = ""; def.textContent = "Default microphone"; sel.appendChild(def);
+    devs.forEach((d, i) => { if (d.deviceId === "default") return; const o = document.createElement("option"); o.value = d.deviceId; o.textContent = d.label || `Microphone ${i + 1}`; sel.appendChild(o); });
+    sel.value = S.deviceId || "";
+  }
+
+  // ---------- every 100 ms block ----------
+  let calSamples = null;
+  function onBlock(ms) {
+    hist.push(ms);
+    const now = ctx.currentTime;
+    if (calSamples) { if (now >= gateUntil) calSamples.push(ms); return; }
+    lastLevel = hist.leq(10) + offset();                 // 1 s Leq for the meter
+    const monLevel = hist.leq(5) + offset();             // 0.5 s Leq for the decision
+    // Our own sounds are ignored (the mic has echo cancellation off, for true levels), but a long sound must not
+    // leave the room deaf: a room 15+ dB over the goal still counts while we play. Only the lion's entrance roar
+    // is fully deaf (12-20: his 12 s roar plus rest sounds made a loud burst go unnoticed).
+    const gated = now < hardUntil || (now < gateUntil && monLevel < S.goal + OVERRIDE_DB);
+    if (!teacherPause && !calibrating) roomState = monitor.step(monLevel, S.goal, BLOCK, gated);
+    active().tick(BLOCK, roomState, gated);
+    drawMeter();
+    if (S.debug) drawDebug(monLevel, gated);
+  }
+
+  // ---------- sounds (synthesised placeholders, kept soft) ----------
+  function gate(sec, hard = false) { gateUntil = Math.max(gateUntil, ctx.currentTime + sec + 0.3); if (hard) hardUntil = Math.max(hardUntil, ctx.currentTime + sec + 0.3); }
+  function out() { const g = ctx.createGain(); g.gain.value = S.volume; g.connect(ctx.destination); return g; }
+  function chirp(f0, f1, dur, at = 0, level = 0.08) {
+    const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain(), dest = out();
+    o.type = "triangle"; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    o.connect(g).connect(dest); o.start(t); o.stop(t + dur + 0.05);
+  }
+  const sfx = {
+    trill() { if (!S.sounds) return; gate(0.6); chirp(520, 760, 0.18, 0); chirp(600, 900, 0.22, 0.2); },
+    mrrp() { if (!S.sounds) return; gate(0.4); chirp(700, 380, 0.3, 0, 0.07); },
+    purr(sec = 3) {
+      if (!S.sounds) return; gate(sec);
+      const t = ctx.currentTime, n = Math.floor(ctx.sampleRate * sec), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+      let last = 0; for (let i = 0; i < n; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+      const s = ctx.createBufferSource(); s.buffer = buf;
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 260;
+      const am = ctx.createGain(); am.gain.value = 0;
+      const lfo = ctx.createOscillator(), lfoG = ctx.createGain(); lfo.frequency.value = 26; lfoG.gain.value = 0.5;
+      const env = ctx.createGain(); env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(0.06, t + 0.4); env.gain.setValueAtTime(0.06, t + sec - 0.5); env.gain.linearRampToValueAtTime(0, t + sec);
+      lfo.connect(lfoG).connect(am.gain); am.gain.value = 0.5;
+      s.connect(lp).connect(am).connect(env).connect(out());
+      s.start(t); lfo.start(t); s.stop(t + sec); lfo.stop(t + sec);
+    },
+  };
+
+
+  // Real cat recordings (Wikimedia Commons; credits in sounds/CREDITS.md)
+  const SAMPLES = { meow: ["meow-01","meow-02","meow-03","meow-04","meow-05","meow-07","meow-08"], purr: ["purr-01","purr-02","purr-03"], lion: ["lion-01-roar-bout","lion-02-roar-single","lion-03-growl-low","lion-04-chuff","lion-05-yawn","lion-06-settle","lion-07-grunts","lion-08-paws"] };
+  const buffers = {};
+  async function loadSamples() {
+    const all = [...SAMPLES.meow, ...SAMPLES.purr, ...SAMPLES.lion];
+    await Promise.all(all.map(async (n) => { try { const r = await fetch(`sounds/${n}.m4a`); buffers[n] = await ctx.decodeAudioData(await r.arrayBuffer()); } catch {} }));
+  }
+  function playSample(list, level = 0.6, maxSec = 0, hard = false) {
+    if (!S.sounds) return false;
+    const have = list.filter((n) => buffers[n]); if (!have.length) return false;
+    const b = buffers[have[Math.floor(Math.random() * have.length)]];
+    const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = b; g.gain.value = S.volume * level;
+    src.connect(g).connect(ctx.destination);
+    const dur = maxSec ? Math.min(maxSec, b.duration) : b.duration;
+    if (maxSec) { g.gain.setValueAtTime(S.volume * level, ctx.currentTime + dur - 0.4); g.gain.linearRampToValueAtTime(0, ctx.currentTime + dur); }
+    src.start(); if (maxSec) src.stop(ctx.currentTime + dur);
+    gate(dur, hard); return true;
+  }
+  sfx.meow = () => { if (!playSample(SAMPLES.meow, 0.55)) sfx.trill(); };
+  sfx.purrReal = () => { if (!playSample(SAMPLES.purr, 0.5, 4.5)) sfx.purr(3); };
+  const LION_SFX = { paws: ["lion-08-paws"], settle: ["lion-06-settle"], "roar-bout": ["lion-01-roar-bout"], roar: ["lion-02-roar-single"],
+                     rest: ["lion-03-growl-low", "lion-04-chuff", "lion-05-yawn", "lion-07-grunts"] };
+  // capped lengths: the full 12 s roaring bout plays its first 6 s (with a fade), rest sounds at most 3.5 s
+  sfx.lion = (kind) => { playSample(LION_SFX[kind] || [], kind.startsWith("roar") ? 0.4 : 0.5, kind === "roar-bout" ? 6 : 3.5, kind === "roar-bout"); };
+  sfx.startle = () => { if (!playSample(SAMPLES.meow, 0.35)) sfx.mrrp(); };
+
+  // ---------- the cat ----------
+  const cat = $("cat"), wrap = $("catWrap"), paw = $("bigPaw"), stage = $("stage");
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const director = {
+    mode: "away",            // away | arriving | present | fleeing
+    quiet: 0, need: 0, busy: 0, nextAct: 0, sinceLens: 99, visits: 0, frozen: false,
+    resetNeed() { this.need = S.fast ? rand(3, 5) : rand(10, 20); this.quiet = 0; },
+    tick(dt, room, gated) {
+      this.busy = Math.max(0, this.busy - dt);
+      this.sinceLens += dt;
+      $("haze").classList.toggle("on", room === "too-loud" && !teacherPause);
+      if (teacherPause || calibrating) return;
+      if (room === "too-loud") {
+        if (this.mode === "present" || this.mode === "arriving") {
+          if (S.response === "flee") this.flee(); else this.freeze(true);
+        }
+        this.quiet = 0;
+        return;
+      }
+      if (this.frozen) this.freeze(false);
+      if (this.mode === "away") { if (!gated) this.quiet += dt; if (this.quiet >= this.need) this.arrive(); return; }
+      if (this.mode === "present" && this.busy === 0) { this.nextAct -= dt; if (this.nextAct <= 0) this.act(); }
+    },
+    place(xvw, scale = 1, ms = 0) {
+      cat.style.transition = ms ? `transform ${ms}ms ease-in-out` : "none";
+      cat.style.transform = `translateX(${xvw}vw) scale(${scale})`;
+    },
+    arrive() {
+      this.mode = "arriving"; this.visits++; $("seen").textContent = `Cat visits: ${this.visits}`;
+      const fromLeft = Math.random() < 0.5;
+      cat.className = "trot"; cat.style.display = "block";
+      this.home = rand(-18, 18);
+      this.place(fromLeft ? -75 : 75, 1, 0);
+      void cat.offsetWidth;
+      this.place(this.home, 1, 2600);
+      this.busy = 2.8;
+      setTimeout(() => { if (this.mode !== "arriving") return; cat.className = ""; this.mode = "present"; this.nextAct = rand(2, 4); sfx.trill(); }, 2700);
+    },
+    act() {
+      const lensOk = this.sinceLens > (S.fast ? 8 : 25);
+      const menu = [["blink", 3], ["twitch", 2], ["groom", 2], ["slowblink", 2], ["look", 2], ["purr", 2]];
+      if (lensOk) menu.push(["sniff", 3], ["paw", 3]);
+      let total = menu.reduce((a, [, w]) => a + w, 0), r = Math.random() * total, pick = menu[0][0];
+      for (const [k, w] of menu) { if ((r -= w) <= 0) { pick = k; break; } }
+      this.nextAct = S.fast ? rand(2, 4) : rand(6, 12);
+      this.lastAct = pick;
+      if (["blink", "twitch", "slowblink", "look", "groom"].includes(pick)) {
+        const dur = { blink: 0.4, twitch: 0.7, slowblink: 1.7, look: 3, groom: 4 }[pick];
+        cat.classList.add(pick); this.busy = dur;
+        setTimeout(() => cat.classList.remove(pick), dur * 1000);
+      } else if (pick === "purr") { cat.classList.add("slowblink"); sfx.purr(3); this.busy = 3; setTimeout(() => cat.classList.remove("slowblink"), 1700); }
+      else if (pick === "sniff") this.sniffLens();
+      else if (pick === "paw") this.pawLens();
+    },
+    sniffLens() {
+      this.sinceLens = 0; this.busy = 5.5;
+      this.place(0, 3.2, 1400); cat.classList.add("look");
+      setTimeout(() => { if (this.mode !== "present") return; cat.classList.add("sniff"); smudge(50, 46); }, 1500);
+      setTimeout(() => { cat.classList.remove("sniff", "look"); if (this.mode === "present") this.place(this.home, 1, 1400); }, 3900);
+    },
+    pawLens() {
+      this.sinceLens = 0; this.busy = 3.6;
+      cat.classList.add("look");
+      paw.classList.add("up");
+      setTimeout(() => { stage.classList.add("shake"); smudge(rand(38, 62), rand(55, 70)); }, 600);
+      setTimeout(() => stage.classList.remove("shake"), 1150);
+      setTimeout(() => { paw.classList.remove("up"); cat.classList.remove("look"); }, 1700);
+    },
+    flee() {
+      this.mode = "fleeing"; this.busy = 0; paw.classList.remove("up");
+      cat.className = "puff flat"; this.place(this.home ?? 0, 1, 200);
+      sfx.mrrp();
+      setTimeout(() => { cat.className = "trot flat"; this.place((this.home ?? 0) < 0 ? -80 : 80, 0.9, 700); }, 450);
+      setTimeout(() => { cat.style.display = "none"; cat.className = ""; this.mode = "away"; this.resetNeed(); }, 1250);
+    },
+    freeze(on) { this.frozen = on; cat.classList.toggle("frozen", on); cat.classList.toggle("flat", on); },
+  };
+  director.resetNeed();
+
+  // ---------- photoreal rooms: cut-out cat layers composited with WebGL ----------
+  // Each cat clip was made inside the room with the camera locked, then lifted out with its own shadow
+  // (cutout/make_layer.py): an MP4 with colour on the left half and alpha on the right ("stacked alpha").
+  // Up to 3 cats share the room on spots L, C, R; spot X (the 4th) is used only when the lion takes C.
+  const PLATE_W = 1920, PLATE_H = 1080;
+  // J 12-19 9:19 PM: "Vary the position depths for the four core placements". Floor y sets the depth (and the size,
+  // through HORIZON): L far back-left by the plant, C mid on the rug, R nearer, in front of the sofa, X nearest,
+  // front-left (used only when the lion has the rug). Kept at y <= 860 so no clip is blown up more than ~1.7x.
+  // FINAL (J 12-19 9:27 PM "Placements final"): T = the front edge of the TV stand, C = the rug (the lion's when he comes),
+  // U = the top of the couch's backrest, X = the front floor (only once the lion has the rug). T and U are raised: their
+  // clips are made in place (jump up, leap down), so they draw where they were made; floorY is the floor below the paws.
+  const SPOTS = { T: { x: 215, y: 424, floorY: 665, set: "tv-stand", mirror: false },
+                  C: { x: 1000, y: 695, set: "floor", mirror: false },
+                  U: { x: 1560, y: 290, floorY: 590, set: "couch-top", mirror: false },
+                  X: { x: 640, y: 860, set: "floor", mirror: false },
+                  LION: { native: true, y: 690 } };
+  const ACTIVE = ["T", "C", "U"], WITH_LION = ["T", "U", "X"];
+  // Depth (J 12-19: "depth perception sharp and 100%"): the floor ruler from cutout/depth.py. Pixels per cm grow with
+  // the distance below the horizon, so a layer drawn at floor y is scaled by (y - HORIZON) / (its source paw y - HORIZON).
+  const HORIZON = 465;
+  const BREEDS = {"bengal-brown":{"couch-top":["idle","groom","bolt"],"floor":["enter","idle","groom","lens","bolt"],"tv-stand":["enter","idle","groom","bolt"]},"bengal-silver":{"couch-top":["idle","groom","bolt"],"floor":["enter","idle","groom","lens","bolt"],"tv-stand":["enter","idle","groom","bolt"]},"black":{"couch-top":["idle","groom","bolt"],"floor":["enter","idle","groom","lens","bolt"],"tv-stand":["enter","idle","groom","bolt"]},"calico":{"couch-top":["idle","groom","bolt"],"floor":["enter","idle","groom","lens","bolt"],"tv-stand":["enter","idle","groom","bolt"]},"maine-coon":{"couch-top":["idle","groom","bolt"],"floor":["enter","idle","groom","lens","bolt"],"tv-stand":["enter","idle","groom","bolt"]},"orange-tabby":{"couch-top":["idle","groom","bolt","enter"],"floor":["enter","idle","groom","lens","bolt"],"tv-stand":["enter","idle","groom","bolt"]},"siamese":{"couch-top":["idle","groom","bolt"],"floor":["enter","idle","groom","lens","bolt"],"tv-stand":["enter","idle","groom","bolt"]},"tuxedo":{"couch-top":["idle","groom","bolt"],"floor":["enter","idle","groom","lens","bolt"],"tv-stand":["enter","idle","groom","bolt"]}} /*BREEDS:living*/;   // build.mjs fills in {breed: [spot kinds with a full layer set]}
+  const HAVE = Array.isArray(BREEDS) ? {} : BREEDS;
+  // per-cat factor that brings each source clip to life size at its own paw y (depth.py check: scale_to_fix);
+  // clips made from the life-size keyframes will be 1.0
+  // J 12-19 9:16 PM: cats nudged 7.5% over real size (depth.py CAT_NUDGE)
+  const SCALES = Object.keys(HAVE).length ? {} : { "bengal-silver": 0.711, "orange-tabby": 0.701 };
+  const CAT_SCALE = 0.71, LION_SCALE = 1.0;
+  const CLIPS = ["enter", "idle", "groom", "lens", "bolt", "wander", "stretch", "paw"];
+  const layerSet = (room, who, names = ["enter", "idle", "groom", "lens", "bolt"]) =>
+    Object.fromEntries(names.map((n) => [n, `media/${room}/layers/${who}/${n}`]));
+  // a breed's clip sets by spot kind: floor (enter idle groom lens bolt), tv-stand and couch-top (enter idle groom stretch bolt)
+  const breedSets = (room, who) => ({ floor: layerSet(room, "floor-" + who),
+    // raised spots: no big move (J's camera visits happen from the floor; the ledge was too narrow to stage one, 12-19)
+    "tv-stand": layerSet(room, "tv-stand-" + who, ["enter", "idle", "groom", "bolt"]),
+    "couch-top": layerSet(room, "couch-top-" + who, ["enter", "idle", "groom", "bolt"]) });
+  const SCENES = {
+    "photo-living": { plate: "media/living/plate.jpg",
+      // until the life-size clips land, the two old floor sets stand in (scaled by SCALES)
+      cats: Object.keys(HAVE).length
+          ? Object.fromEntries(Object.entries(HAVE).map(([b, kinds]) => [b, Object.fromEntries(Object.entries(kinds).map(([k, moves]) => [k, layerSet("living", k + "-" + b, moves)]))]))
+          : { "bengal-silver": { floor: layerSet("living", "bengal-silver") }, "orange-tabby": { floor: layerSet("living", "orange-tabby") } },
+      lion: layerSet("living", "floor-lion", ["enter", "rest", "leave"]) /*LION:living*/ },
+  };
+  const LION_CALM_S = () => (S.fast ? 40 : 600);
+  const FIRST_WAIT = () => (S.fast ? [3, 5] : [10, 20]);
+  const NEXT_WAIT = () => (S.fast ? [12, 18] : [120, 180]);   // J: a new cat every 2-3 min of sustained calm
+  const BIG_EVERY = () => (S.fast ? [10, 15] : [30, 45]);
+  const CAM_GAP_S = () => (S.fast ? 40 : 240);                // one camera visit per 4 min, one cat at a time
+  const nowS = () => performance.now() / 1000;
+
+  const blobCache = {}, metaCache = {};
+  async function blobUrl(u) { if (!blobCache[u]) blobCache[u] = fetch(u).then((r) => { if (!r.ok) throw new Error(u + " " + r.status); return r.blob(); }).then((b) => URL.createObjectURL(b)); return blobCache[u]; }
+  async function meta(u) { if (!metaCache[u]) metaCache[u] = fetch(u + ".json").then((r) => r.json()); return metaCache[u]; }
+
+  // ----- WebGL compositor -----
+  const gl$ = { canvas: null, gl: null, prog: null, plateTex: null, buf: null, loc: {} };
+  function glInit() {
+    const c = document.createElement("canvas"); c.id = "glstage";
+    c.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
+    $("photo").appendChild(c); gl$.canvas = c;
+    const gl = c.getContext("webgl", { premultipliedAlpha: true, alpha: false, antialias: false });
+    if (!gl) throw new Error("WebGL is not available in this browser");
+    gl$.gl = gl;
+    const vs2 = `attribute vec2 p; uniform vec4 uRect; uniform vec2 uCanvas; uniform vec3 uView; uniform float uMirror; varying vec2 uv;
+      void main(){ vec2 px = uRect.xy + p * uRect.zw; vec2 s = px * uView.x + uView.yz;
+        gl_Position = vec4(s.x / uCanvas.x * 2.0 - 1.0, 1.0 - s.y / uCanvas.y * 2.0, 0.0, 1.0);
+        uv = vec2(mix(p.x, 1.0 - p.x, uMirror), p.y); }`;
+    const fs = `precision mediump float; varying vec2 uv; uniform sampler2D t; uniform float uStacked; uniform float uAlpha;
+      uniform float uClipY;   // canvas px from the bottom; pixels below it are hidden (the backrest during a hop), -1 = off
+      void main(){
+        if (uClipY >= 0.0 && gl_FragCoord.y < uClipY) discard;
+        if (uStacked < 0.5) { gl_FragColor = texture2D(t, uv); return; }
+        vec3 c = texture2D(t, vec2(uv.x * 0.5, uv.y)).rgb; float a = texture2D(t, vec2(0.5 + uv.x * 0.5, uv.y)).r;
+        gl_FragColor = vec4(c, a) * uAlpha; }`;
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs2)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+    gl.useProgram(pr); gl$.prog = pr;
+    for (const n of ["uRect", "uCanvas", "uView", "uMirror", "uStacked", "uAlpha", "uClipY", "t"]) gl$.loc[n] = gl.getUniformLocation(pr, n);
+    gl$.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, gl$.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+    const pl = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(pl); gl.vertexAttribPointer(pl, 2, gl.FLOAT, false, 0, 0);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  }
+  function newTex() {
+    const gl = gl$.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    return t;
+  }
+  function view() {                                   // "cover" fit of the 1920x1080 room into the canvas
+    const c = gl$.canvas, dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const s = Math.max(w / PLATE_W, h / PLATE_H);
+    return { w, h, s, ox: (w - PLATE_W * s) / 2, oy: (h - PLATE_H * s) / 2 };
+  }
+  function drawQuad(tex, rect, stacked, mirror, alpha, v, clipY = -1) {
+    const gl = gl$.gl, L = gl$.loc;
+    gl.uniform1f(L.uClipY, clipY < 0 ? -1 : v.h - (v.oy + clipY * v.s));
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform4f(L.uRect, rect[0], rect[1], rect[2], rect[3]); gl.uniform2f(L.uCanvas, v.w, v.h);
+    gl.uniform3f(L.uView, v.s, v.ox, v.oy); gl.uniform1f(L.uMirror, mirror ? 1 : 0);
+    gl.uniform1f(L.uStacked, stacked ? 1 : 0); gl.uniform1f(L.uAlpha, alpha);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  // ----- an actor: one cat (or the lion) with two video elements for gapless clip changes -----
+  const hidden = document.createElement("div"); hidden.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;overflow:hidden";
+  document.body.appendChild(hidden);
+  function makeVideo() { const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "auto"; hidden.appendChild(v); return v; }
+  class Actor {
+    constructor(kind, who, set, spot, scale) {
+      this.kind = kind; this.who = who; this.set = set; this.spot = spot; this.scale = scale;
+      this.v = [makeVideo(), makeVideo()]; this.tex = [newTex(), newTex()]; this.front = 0; this.fade = 1;
+      this.clip = null; this.meta = null; this.onEnd = null; this.token = 0; this.alive = true; this.walk = null;
+      this.home = null;                                // the cat's sitting paw anchor in its source clips
+    }
+    async play(name, onEnd, opts = {}) {
+      const base = this.set[name]; if (!base) { if (onEnd) onEnd(); return false; }
+      const tok = ++this.token, v = this.v[1 - this.front];
+      const [url, m] = await Promise.all([blobUrl(base + ".mp4"), meta(base)]);
+      if (tok !== this.token || !this.alive) return false;
+      if (v.src !== url) v.src = url;
+      v.onended = null; v.loop = !!opts.loop;
+      try { v.currentTime = opts.from || 0; } catch {}
+      try { await v.play(); } catch {}
+      if (tok !== this.token || !this.alive) return false;
+      this.front = 1 - this.front; this.clip = name; this.meta = m; this.fade = opts.hop ? 1 : 0; this.walk = opts.walk || null;
+      this.hop = opts.hop ? { t0: nowS(), dur: opts.hop } : null;
+      const old = this.v[1 - this.front]; setTimeout(() => { if (tok === this.token) old.pause(); }, 250);
+      v.onended = () => { if (tok === this.token && onEnd) onEnd(); };
+      if (opts.until) { const until = opts.until; const chk = () => { if (tok !== this.token) return; if (v.currentTime >= until) { v.pause(); if (onEnd) onEnd(); } else requestAnimationFrame(chk); }; requestAnimationFrame(chk); }
+      return true;
+    }
+    stop() { this.alive = false; this.token++; this.v.forEach((v) => { v.pause(); v.removeAttribute("src"); v.load(); v.remove(); }); }
+    // where to draw: source clip rect, mirrored for spots on the right, scaled about the paws, moved to the spot
+    rect(m, frameIdx) {
+      const sp = SPOTS[this.spot], s = this.scale, mir = this.walk ? this.walk.mirror : sp.mirror;
+      let [x, y, w, h] = m.crop;
+      if (mir) x = PLATE_W - x - w;
+      let ax = this.home[0], ay = this.home[1];
+      let tx = sp.native ? this.home[0] : sp.x, ty = sp.native ? this.home[1] : sp.y;
+      if (this.walk) {                                 // replay a walk cycle along a path: keep the paws on the path
+        const p = m.paws[Math.min(m.paws.length - 1, frameIdx)] || this.home;
+        ax = p[0]; ay = p[1];
+        const k = Math.min(1, (nowS() - this.walk.t0) / this.walk.dur);
+        const a = SPOTS[this.walk.from], b = SPOTS[this.walk.to];
+        tx = a.x + (b.x - a.x) * k; ty = a.y + (b.y - a.y) * k;
+      }
+      // depth: bigger nearer the camera. A raised spot's clips were made in place, so the paws already sit at the spot
+      // and the factor is 1; floor clips moved to another floor spot scale by the floor y.
+      const sd = (sp.native || sp.floorY) ? s : s * (ty - HORIZON) / Math.max(20, ay - HORIZON);
+      if (mir) ax = PLATE_W - ax;
+      return [tx + (x - ax) * sd, ty + (y - ay) * sd, w * sd, h * sd, mir];
+    }
+    draw(v) {
+      const gl = gl$.gl; this.fade = Math.min(1, this.fade + 0.12);
+      for (const i of this.fade < 1 ? [1 - this.front, this.front] : [this.front]) {
+        const vid = this.v[i]; if (vid.readyState < 2 || !this.meta) continue;
+        gl.bindTexture(gl.TEXTURE_2D, this.tex[i]);
+        try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, vid); } catch { continue; }
+        const fi = Math.floor(vid.currentTime * (this.meta.fps || 24));
+        const r = this.rect(this.meta, fi);
+        let clip = -1;
+        if (this.hop && i === this.front) {   // hop up from behind the backrest: rise into place, hidden below the backrest line
+          const k = Math.min(1, (nowS() - this.hop.t0) / this.hop.dur);
+          const e = 1 - Math.pow(1 - k, 3), over = Math.sin(Math.PI * Math.min(1, k * 1.25)) * 0.06;
+          r[1] += r[3] * (1 - e) * 0.95 - r[3] * over * (k < 0.8 ? 1 : 0);
+          clip = SPOTS[this.spot].y + 4;
+          if (k >= 1) this.hop = null;
+        }
+        drawQuad(this.tex[i], r.slice(0, 4), true, r[4], i === this.front ? this.fade : 1 - this.fade, v, clip);
+      }
+    }
+    get depth() { const sp = SPOTS[this.spot]; return (sp.floorY || sp.y) + (this.clip === "lens" || this.clip === "paw" ? 1000 : 0); }
+  }
+
+  // ----- the room director -----
+  let lastCamAt = -Infinity, camBusy = false;
+  const photo = {
+    mode: "away", quiet: 0, need: 0, visits: 0, lastAct: "", frozen: false, scene: null, ready: false, cat: null, calm: 0,
+    actors: [], lion: null, nextArrival: 0, sinceArrival: 0,
+    resetNeed() { const [a, b] = FIRST_WAIT(); this.need = rand(a, b); this.quiet = 0; },
+    async load(id) {
+      this.scene = SCENES[id]; this.ready = false; this.clear();
+      $("plate").src = this.scene.plate; $("loading").classList.add("on");
+      try {
+        if (!gl$.gl) glInit();
+        await new Promise((res, rej) => { const im = $("plate"); if (im.complete && im.naturalWidth) res(); else { im.onload = res; im.onerror = rej; } });
+        gl$.plateTex = newTex(); gl$.gl.texImage2D(gl$.gl.TEXTURE_2D, 0, gl$.gl.RGB, gl$.gl.RGB, gl$.gl.UNSIGNED_BYTE, $("plate"));
+        // Load lazily: only the small JSON files up front; each cat's clips download when it arrives (see arrive()),
+        // so a phone starts in seconds instead of fetching ~50 MB. Two random cats' entrances are warmed in the background.
+        const all = Object.values(this.scene.cats).flatMap((c) => Object.values(c).flatMap((set) => Object.values(set))).concat(this.scene.lion ? Object.values(this.scene.lion) : []);
+        await Promise.all(all.map((b) => meta(b)));
+        const sets = Object.values(this.scene.cats).flatMap((c) => Object.values(c));
+        for (let i = 0; i < 2 && sets.length; i++) { const st = sets[Math.floor(Math.random() * sets.length)]; for (const b of Object.values(st)) blobUrl(b + ".mp4").catch(() => {}); }
+        this.ready = true;
+      } catch (e) { $("loading").textContent = "Couldn't load the room: " + (e.message || e); return; }
+      $("loading").classList.remove("on"); this.resetNeed(); if (!rendering) render();
+    },
+    clear() { this.actors.forEach((a) => a.stop()); this.actors = []; if (this.lion) this.lion.stop(); this.lion = null; this.mode = "away"; camBusy = false; },
+    showPlate() { this.clear(); },
+    freeSpots() {
+      // a cat walking to a spot already holds it (12-20 e2e: a new arrival took X while the C cat was walking there)
+      const taken = new Set(this.actors.flatMap((a) => (a.dest ? [a.spot, a.dest] : [a.spot])).concat(this.lion ? ["C"] : []));
+      return (this.lion ? WITH_LION : ACTIVE).filter((s) => !taken.has(s));
+    },
+    tick(dt, room, gated) {
+      $("haze").classList.toggle("on", room === "too-loud" && !teacherPause && (this.actors.length === 0 && !this.lion || S.response !== "flee"));
+      if (!this.ready || teacherPause || calibrating) return;
+      if (room === "too-loud") {
+        this.calm = 0; this.quiet = 0;
+        if (S.response === "flee") {
+          if (this.actors.some((a) => a.state !== "bolt")) sfx.startle();
+          this.actors.forEach((a, i) => { if (a.state !== "bolt") setTimeout(() => this.bolt(a), i * 180); });
+          if (this.lion && this.lion.state !== "leave") this.lionLeave();
+        } else this.freeze(true);
+        this.mode = this.actors.length || this.lion ? "present" : "away";
+        return;
+      }
+      if (this.frozen) this.freeze(false);
+      this.calm += dt; if (!gated) { this.quiet += dt; this.sinceArrival += dt; }
+      if (this.scene.lion && !this.lion && this.calm >= LION_CALM_S() * 0.8 && !this.lionWarm) { this.lionWarm = true; for (const b of Object.values(this.scene.lion)) blobUrl(b + ".mp4").catch(() => {}); }
+      if (this.scene.lion && !this.lion && this.calm >= LION_CALM_S()) this.lionEnter();
+      const cats = this.actors.filter((a) => a.state !== "bolt");
+      const wait = cats.length === 0 ? this.need : this.nextArrival;
+      if (cats.length < 3 && (cats.length === 0 ? this.quiet >= wait : this.sinceArrival >= wait) && this.freeSpots().length) this.arrive();
+      this.mode = this.actors.length || this.lion ? "present" : "away";
+    },
+    arrive() {
+      const present = new Set(this.actors.map((a) => a.who));
+      const spots = this.freeSpots().filter((sp) => Object.values(this.scene.cats).some((c) => c[SPOTS[sp].set]));
+      if (!spots.length) return;
+      const spot = spots[Math.floor(Math.random() * spots.length)], kind = SPOTS[spot].set;
+      const able = Object.keys(this.scene.cats).filter((c) => this.scene.cats[c][kind]);
+      const fresh = able.filter((c) => !present.has(c)), pool = fresh.length ? fresh : able;   // RNG breed, no repeats while others are free
+      const who = pool[Math.floor(Math.random() * pool.length)];
+      const a = new Actor("cat", who, this.scene.cats[who][kind], spot, SCALES[who] || 1);
+      for (const b of Object.values(a.set)) blobUrl(b + ".mp4").catch(() => {});   // fetch this cat's other moves now
+      this.actors.push(a); this.visits++; this.cat = who; this.lastAct = "enter"; $("seen").textContent = `Cat visits: ${this.visits}`;
+      const [x, y] = NEXT_WAIT(); this.nextArrival = rand(x, y); this.sinceArrival = 0;
+      a.state = "enter";
+      meta(a.set.idle).then((m) => { a.home = (m.paws.find((p) => p) || [1122, 695]); });
+      const go = () => { if (!a.home) return setTimeout(go, 50);
+        const settled = () => { a.state = "sit"; const [p, q] = BIG_EVERY(); a.nextBigAt = nowS() + rand(p, q); sfx.meow(); this.next(a); };
+        if (a.set.enter) a.play("enter", settled);
+        else a.play("idle", settled, { hop: 0.55 }); };   // couch top without an entrance clip: hop up from behind the backrest
+      go();
+    },
+    next(a) {
+      if (!a.alive || a.state === "bolt" || a.state === "move") return;
+      const t = nowS();
+      let pick = Math.random() < 0.75 || !a.set.groom ? "idle" : "groom";
+      if (t >= a.nextBigAt) {
+        // camera visits only from where the clip was made (the rug, C): moved to another spot it would be enlarged
+        // and shifted, and a face filling the lens can't be re-scaled believably (12-20 test: X spot ballooned)
+        const cams = a.spot === "C" ? ["lens", "paw"].filter((k) => a.set[k]) : [], bigs = ["wander", "stretch"].filter((k) => a.set[k]);
+        if (cams.length && !camBusy && t - lastCamAt >= CAM_GAP_S()) { pick = cams[Math.floor(Math.random() * cams.length)]; lastCamAt = t; camBusy = true; }
+        else if (bigs.length) pick = bigs[Math.floor(Math.random() * bigs.length)];
+        const [p, q] = BIG_EVERY(); a.nextBigAt = t + rand(p, q);
+      }
+      if (pick === "idle" && Math.random() < 0.15) sfx.purrReal();
+      a.lastClip = pick; this.lastAct = pick;
+      a.play(pick, () => { if (pick === "lens" || pick === "paw") camBusy = false; this.next(a); });
+    },
+    bolt(a) {
+      if (!a.alive || a.state === "bolt") return;
+      if (a.lastClip === "lens" || a.lastClip === "paw") camBusy = false;
+      a.state = "bolt"; a.walk = null;
+      a.play("bolt", () => { a.stop(); this.actors = this.actors.filter((x) => x !== a); if (!this.actors.length && !this.lion) { this.mode = "away"; this.resetNeed(); } });
+    },
+    moveTo(a, to) {                                    // walk from a's spot to another, replaying its walk cycle
+      a.dest = to;                                     // reserve the spot before the walk starts
+      const m = metaCache[a.set.enter]; if (!m) { a.dest = null; a.spot = to; this.next(a); return; }
+      m.then((mm) => {
+        const idx = mm.paws.map((p, i) => [p, i]).filter(([p]) => p);
+        if (idx.length < 10) { a.dest = null; a.spot = to; this.next(a); return; }
+        const i0 = idx[Math.floor(idx.length * 0.25)][1], i1 = idx[Math.floor(idx.length * 0.7)][1];
+        const from = a.spot, goingRight = SPOTS[to].x > SPOTS[from].x;
+        a.state = "move"; a.home = a.home || [1122, 695];
+        a.play("enter", () => {}, { from: i0 / mm.fps, loop: true, walk: { from, to, t0: nowS(), dur: 2.4, mirror: !goingRight } });
+        setTimeout(() => { if (!a.alive) return; a.walk = null; a.dest = null; a.spot = to; a.state = "sit"; this.next(a); }, 2400);
+      });
+    },
+    lionEnter() {
+      const L = this.scene.lion; if (!L) return;
+      const atC = this.actors.find((a) => a.spot === "C" && a.state !== "bolt");
+      if (atC) this.moveTo(atC, "X");                  // J: the centre cat moves to the 4th spot
+      const lion = new Actor("lion", "lion", L, "LION", LION_SCALE); this.lion = lion; lion.state = "enter";
+      meta(L.rest).then((m) => { lion.home = (m.paws.find((p) => p) || [1000, 690]); });
+      const go = () => { if (!lion.home) return setTimeout(go, 50);
+        sfx.lion("paws"); lion.play("enter", () => { lion.state = "rest"; sfx.lion("settle"); setTimeout(() => sfx.lion("roar-bout"), 1500); this.lionRest(); }); };
+      setTimeout(go, atC ? 1200 : 0);
+    },
+    lionRest() { const l = this.lion; if (!l || l.state !== "rest") return; if (Math.random() < 0.2) sfx.lion("rest"); l.play("rest", () => this.lionRest()); },
+    lionLeave() {
+      const l = this.lion; if (!l) return; l.state = "leave"; sfx.lion("roar");
+      l.play("leave", () => { l.stop(); this.lion = null; this.calm = 0; });
+    },
+    freeze(on) {
+      this.frozen = on;
+      for (const a of this.actors.concat(this.lion ? [this.lion] : [])) { const v = a.v[a.front]; if (on) v.pause(); else v.play().catch(() => {}); }
+    },
+  };
+  let rendering = false;
+  function render() {
+    if (!gl$.gl || !photo.ready) { rendering = false; return; }
+    rendering = true;
+    const v = view(), gl = gl$.gl;
+    gl.viewport(0, 0, v.w, v.h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    drawQuad(gl$.plateTex, [0, 0, PLATE_W, PLATE_H], false, false, 1, v);
+    const list = photo.actors.concat(photo.lion ? [photo.lion] : []).filter((a) => a.home).sort((a, b) => a.depth - b.depth);
+    for (const a of list) a.draw(v);
+    requestAnimationFrame(render);
+  }
+  const isPhoto = () => S.backdrop in SCENES;
+  const active = () => (isPhoto() ? photo : director);
+  function applyBackdrop() {
+    $("photo").classList.toggle("on", isPhoto());
+    if (isPhoto()) { cat.style.display = "none"; director.mode = "away"; if (!photo.scene || SCENES[S.backdrop] !== photo.scene) photo.load(S.backdrop); }
+    else { photo.showPlate(); photo.mode = "away"; }
+  }
+
+  function smudge(xPct, yPct) {
+    const s = document.createElement("div"); s.className = "smudge";
+    s.style.left = `calc(${xPct}% - 11vmin)`; s.style.top = `calc(${yPct}% - 8vmin)`;
+    stage.appendChild(s);
+    requestAnimationFrame(() => requestAnimationFrame(() => { s.style.opacity = "0"; }));
+    setTimeout(() => s.remove(), 8500);
+  }
+
+  // ---------- meter, debug ----------
+  function drawMeter() {
+    if (!S.showMeter) return;
+    const lo = 30, hi = 90, pct = (v) => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
+    $("meterFill").style.width = pct(lastLevel) + "%";
+    $("meterFill").classList.toggle("over", lastLevel > S.goal);
+    $("meterGoal").style.left = pct(S.goal) + "%";
+    $("meterTxt").textContent = `${Math.round(lastLevel)} dB${cal ? "A" : ""}  ·  goal ${S.goal}`;
+    $("meterCal").textContent = cal ? (cal.kind === "meter" ? "(calibrated)" : "(rough calibration)") : "(not calibrated)";
+  }
+  function drawDebug(mon, gated) {
+    $("debug").textContent = `room ${roomState}  debt ${monitor.debt.toFixed(2)}\nlevel ${lastLevel.toFixed(1)}  decision ${mon.toFixed(1)}  goal ${S.goal}\ncat ${active().mode} ${active().lastAct || ""}  quiet ${active().quiet.toFixed(1)}/${active().need.toFixed(1)}${gated ? "  [gated]" : ""}${teacherPause ? "  [paused]" : ""}`;
+  }
+  window.__qc = { get _r() { return active(); }, get room() { return roomState; }, get level() { return lastLevel; }, get cat() { return active().mode; }, get act() { return active().lastAct; }, get catName() { return active().cat; }, get cats() { return (active().actors || []).map((a) => `${a.who}@${a.spot}:${a.state}:${a.clip}`); }, get lion() { return active().lion ? active().lion.state : null; }, get calm() { return active().calm; },
+    get debt() { return monitor.debt; }, get visits() { return active().visits; }, get cal() { return cal; }, get sampleRate() { return ctx && ctx.sampleRate; } };
+
+  // ---------- calibration ----------
+  function showCalState() {
+    $("calState").textContent = cal ? (cal.kind === "meter" ? "Calibrated with a sound meter." : "Rough calibration (quiet room).") : "Not calibrated yet: the numbers are a guess.";
+  }
+  function calStep(n) { ["calStep1", "calStep2", "calStep3"].forEach((id, i) => ($(id).style.display = i + 1 === n ? "block" : "none")); }
+  function calMeasure(msg, done) {
+    calibrating = true; calStep(2); $("calMsg").textContent = msg; calSamples = [];
+    let left = 5; $("calCount").textContent = left;
+    const iv = setInterval(() => { left--; $("calCount").textContent = Math.max(0, left); if (left <= 0) { clearInterval(iv); const s = calSamples; calSamples = null; done(leqDb(s)); } }, 1000);
+  }
+  function calClose() { $("calib").classList.remove("on"); calibrating = false; calSamples = null; }
+  let measured = null;
+  $("calBtn").onclick = () => { if (!ctx) return; calStep(1); $("calib").classList.add("on"); };
+  $("calCancel").onclick = calClose; $("calCancel2").onclick = calClose;
+  $("calMeter").onclick = () => calMeasure("Talk normally now…", (db) => { measured = db; calStep(3); $("calReading").focus(); });
+  $("calQuiet").onclick = () => calMeasure("Shh… keep the room quiet…", (db) => {
+    const c = calibrateQuietRoom(db); if (c) { cal = c; saveCal(currentMicKey, c); } calClose(); showCalState(); });
+  $("calSave").onclick = () => {
+    const c = calibrateOnePoint(parseFloat($("calReading").value), measured);
+    if (!c) { $("calReading").style.outline = "2px solid #d33"; return; }
+    cal = c; saveCal(currentMicKey, c); calClose(); showCalState();
+  };
+
+  // ---------- panel ----------
+  function syncPanel() {
+    document.querySelectorAll("[data-goal]").forEach((b) => b.classList.toggle("sel", b.dataset.goal === S.goalPreset));
+    document.querySelectorAll("[data-resp]").forEach((b) => b.classList.toggle("sel", b.dataset.resp === S.response));
+    document.querySelectorAll("[data-bd]").forEach((b) => b.classList.toggle("sel", b.dataset.bd === S.backdrop));
+    document.querySelectorAll("[data-snd]").forEach((b) => b.classList.toggle("sel", (b.dataset.snd === "on") === S.sounds));
+    $("goalVal").textContent = S.goal; $("goalSlider").value = S.goal; $("vol").value = S.volume;
+    $("meterTgl").classList.toggle("sel", S.showMeter); $("fastTgl").classList.toggle("sel", S.fast); $("dbgTgl").classList.toggle("sel", S.debug);
+    $("meter").classList.toggle("on", S.showMeter); $("debug").classList.toggle("on", S.debug);
+    document.querySelectorAll(".bd").forEach((d) => d.classList.toggle("on", d.id === "bd-" + S.backdrop));
+    if (typeof applyBackdrop === "function") applyBackdrop();
+  }
+  document.querySelectorAll("[data-goal]").forEach((b) => (b.onclick = () => { S.goalPreset = b.dataset.goal; S.goal = GOALS[S.goalPreset]; save(); syncPanel(); }));
+  $("goalSlider").oninput = (e) => { S.goal = +e.target.value; S.goalPreset = Object.keys(GOALS).find((k) => GOALS[k] === S.goal) || "custom"; save(); syncPanel(); };
+  document.querySelectorAll("[data-resp]").forEach((b) => (b.onclick = () => { S.response = b.dataset.resp; save(); syncPanel(); }));
+  document.querySelectorAll("[data-bd]").forEach((b) => (b.onclick = () => { S.backdrop = b.dataset.bd; save(); syncPanel(); }));
+  document.querySelectorAll("[data-snd]").forEach((b) => (b.onclick = () => { S.sounds = b.dataset.snd === "on"; save(); syncPanel(); }));
+  $("vol").oninput = (e) => { S.volume = +e.target.value; save(); };
+  $("meterTgl").onclick = () => { S.showMeter = !S.showMeter; save(); syncPanel(); };
+  $("fastTgl").onclick = () => { S.fast = !S.fast; save(); syncPanel(); if (active().mode === "away") active().resetNeed(); };
+  $("dbgTgl").onclick = () => { S.debug = !S.debug; save(); syncPanel(); };
+  $("micSel").onchange = (e) => { if (ctx) startMic(e.target.value); };
+  $("photoIn").onchange = (e) => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    $("bd-photo").style.backgroundImage = `url(${URL.createObjectURL(f)})`;
+    S.backdrop = "photo"; syncPanel();            // not saved: the photo isn't kept
+  };
+  $("gear").onclick = () => $("panel").classList.toggle("on");
+  $("panelClose").onclick = () => $("panel").classList.remove("on");
+  $("fs").onclick = () => { const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : (d.requestFullscreen || d.webkitRequestFullscreen).call(d)); };
+
+  function setPause(on) {
+    teacherPause = on; $("pausedChip").classList.toggle("on", on);
+    clearTimeout(pauseTimer);
+    if (on) pauseTimer = setTimeout(() => setPause(false), 60000);
+    else monitor.reset();
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.code === "Space" && ctx && !e.target.matches("input, select, textarea")) { e.preventDefault(); setPause(!teacherPause); }
+  });
+
+  $("startBtn").onclick = async () => {
+    $("startBtn").disabled = true;
+    try { await startAudio(); $("start").remove(); }
+    catch (e) {
+      $("startBtn").disabled = false;
+      const name = e && e.name;
+      $("start").querySelector(".small").textContent = name === "NotAllowedError" ? "The microphone was blocked. Allow it in the browser's address bar, then press Start again."
+        : name === "NotFoundError" ? "No microphone found. Plug one in or pair a Bluetooth mic, then press Start again."
+        : "This browser couldn't start the microphone (" + (name || e) + "). Try an up-to-date Chrome, Edge or Safari.";
+    }
+  };
+  syncPanel();
+})();
+
+</script>
+</body>
+</html>
